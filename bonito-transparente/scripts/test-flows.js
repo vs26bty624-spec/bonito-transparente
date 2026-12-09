@@ -91,6 +91,14 @@ async function call(action, args = {}, token) {
     await call('logoutAdmin', { token });
     const v2 = await call('verifyAdminSession', { token });
     check('logoutAdmin invalida a sessão', v2.valid === false);
+    // Excluir (só administrador): sem login é recusado, com login apaga.
+    let delBlocked = false;
+    try { await call('deleteReport', { id: reportNoLoc.id }); } catch (e) { delBlocked = /administrador/i.test(e.message); }
+    check('deleteReport sem login é recusado', delBlocked);
+    await call('loginAdmin', { name: 'Administrador Teste', password: 'senha-teste-123' }).then((l) => { token = l.token; });
+    await call('deleteReport', { id: reportNoLoc.id }, token);
+    check('deleteReport com login apaga o registro', (await call('listReports')).reports.every((r) => r.id !== reportNoLoc.id));
+    await call('logoutAdmin', { token });
   }
 
   // 4. Sugestão Bonito Que Eu Quero (com data do registro e foto do local)
@@ -106,6 +114,10 @@ async function call(action, args = {}, token) {
   check('GET /api/suggestion-photo/:id serve a foto', sugPhotoRes.ok && (sugPhotoRes.headers.get('content-type') || '').startsWith('image/'));
   const sup = await call('supportSuggestion', { id: suggestion.id });
   check('supportSuggestion soma 1 apoio', sup.suggestion.supports === 1);
+  // Excluir sugestão só com login de administrador.
+  let delSugBlocked = false;
+  try { await call('deleteSuggestion', { id: suggestion.id }); } catch (e) { delSugBlocked = /administrador/i.test(e.message); }
+  check('deleteSuggestion sem login é recusada', delSugBlocked);
 
   // 5. Página principal carrega
   const page = await fetch(`${BASE}/`);

@@ -257,6 +257,25 @@ const actions = {
     return { report: { ...publicReport(r.rows[0]), history: await historyFor(id) } };
   },
 
+  async deleteReport(args, admin) {
+    requireAdmin(admin);
+    const id = parseInt(pick(args, 'id', 'reportId'), 10);
+    if (!id) bad('Informe o id do registro.');
+    await pool.query('DELETE FROM report_status_history WHERE report_id = $1', [id]);
+    const r = await pool.query('DELETE FROM reports WHERE id = $1', [id]);
+    if (!r.rowCount) bad('Registro não encontrado.', 404);
+    return { deleted: true };
+  },
+
+  async deleteSuggestion(args, admin) {
+    requireAdmin(admin);
+    const id = parseInt(pick(args, 'id', 'suggestionId'), 10);
+    if (!id) bad('Informe o id da sugestão.');
+    const r = await pool.query('DELETE FROM suggestions WHERE id = $1', [id]);
+    if (!r.rowCount) bad('Sugestão não encontrada.', 404);
+    return { deleted: true };
+  },
+
   async getAdminStatus() {
     const r = await pool.query('SELECT COUNT(*)::int AS n FROM admins');
     return { hasAdmin: r.rows[0].n > 0, needsSetup: r.rows[0].n === 0 };

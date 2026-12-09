@@ -99,6 +99,7 @@ function reportCard(r) {
         <select data-status="${r.id}">${STATUSES.map((s) => `<option ${s === r.status ? 'selected' : ''}>${s}</option>`).join('')}</select>
       </label>
       <button data-save-status="${r.id}" type="button" class="btn-primary">Salvar status</button>
+      <button data-delete-report="${r.id}" type="button" class="btn-danger">Excluir registro</button>
     </div>` : ''}
   </article>`;
 }
@@ -124,7 +125,7 @@ function renderSuggestions() {
     <h3>${esc(s.title)}</h3><p>${esc(s.description)}</p>
     ${s.hasPhoto ? `<img class="photo" src="/api/suggestion-photo/${s.id}" alt="Foto do local — ${esc(s.protocol)}" loading="lazy">` : ''}
     <p class="muted">${esc(s.protocol)}${s.location ? ' · ' + esc(s.location) : ''}${s.neighborhood ? ' · ' + esc(s.neighborhood) : ''}${s.author_name ? ' · por ' + esc(s.author_name) : ''}${s.suggestionDate ? ' · registrado em ' + esc(fmtDateOnly(s.suggestionDate)) : ''} · ${fmtDate(s.created_at)}</p>
-    <div class="actions"><button data-support="${s.id}" type="button">👍 Apoiar (${s.supports})</button></div>
+    <div class="actions"><button data-support="${s.id}" type="button">👍 Apoiar (${s.supports})</button>${admin ? `<button data-delete-suggestion="${s.id}" type="button" class="btn-danger">Excluir</button>` : ''}</div>
   </article>`).join('');
   document.getElementById('stat-sug').textContent = suggestions.length;
 }
@@ -204,6 +205,10 @@ document.addEventListener('click', async (e) => {
     window.open(`https://wa.me/?text=${encodeURIComponent(msg)}`, '_blank', 'noopener');
     return;
   }
+  const delR = e.target.closest('[data-delete-report]');
+  if (delR) { if (confirm('Excluir este registro? Não dá para desfazer.')) { try { await call('deleteReport', { id: Number(delR.dataset.deleteReport) }); await loadAll(); } catch (err) { alert(err.message); } } return; }
+  const delS = e.target.closest('[data-delete-suggestion]');
+  if (delS) { if (confirm('Excluir esta sugestão? Não dá para desfazer.')) { try { await call('deleteSuggestion', { id: Number(delS.dataset.deleteSuggestion) }); await loadAll(); } catch (err) { alert(err.message); } } return; }
   const sup = e.target.closest('[data-support]');
   if (sup) { try { await call('supportSuggestion', { id: Number(sup.dataset.support) }); await loadAll(); } catch (err) { alert(err.message); } return; }
   const save = e.target.closest('[data-save-status]');

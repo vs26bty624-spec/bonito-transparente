@@ -45,6 +45,8 @@ form input,form select,form textarea{width:100%;padding:10px;border:1px solid #c
 .deadline{font-weight:700}.deadline.overdue{color:#c62828}
 .card .actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
 .card .actions button,.card .actions a{border:1px solid #ccc;background:#fff;border-radius:999px;padding:6px 14px;cursor:pointer;text-decoration:none;color:#333;font-size:.9em}
+.btn-danger{background:#fff;border:1px solid #c62828;color:#c62828;border-radius:999px;padding:8px 16px;cursor:pointer;font-weight:700}
+.btn-danger:hover{background:#fdecea}
 .admin-only{border-top:1px dashed #ccc;margin-top:12px;padding-top:12px}
 .quero{border:3px solid var(--green);border-radius:16px;box-shadow:0 4px 18px rgba(46,158,91,.18);overflow:hidden;margin:28px 0}
 .quero-band{background:var(--green);color:#fff;display:flex;gap:12px;align-items:center;padding:16px 20px}
