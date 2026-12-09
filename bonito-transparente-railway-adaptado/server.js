@@ -91,7 +91,7 @@ function publicReport(row) {
     id: row.id, protocol: row.protocol, category: row.category, title: row.title,
     description: row.description, neighborhood: row.neighborhood, street: row.street,
     referencePoint: row.reference_point, seenDate: row.seen_date, urgency: row.urgency,
-    status: row.status, authorName: row.author_name,
+    status: row.status, authorName: row.author_name, reportDate: row.report_date || '',
     hasPhoto: !!row.photo_data || !!row.photo_blob_key,
     lat: row.lat, lng: row.lng, createdAt: row.created_at,
   };
@@ -122,6 +122,16 @@ function parsePhoto(photo) {
 const pick = (args, ...names) => { for (const n of names) if (args[n] !== undefined && args[n] !== null) return args[n]; return undefined; };
 
 // ---------- ações (mesmos 18 nomes do artefato original) ----------
+function publicSuggestion(row) {
+  return {
+    id: row.id, protocol: row.protocol, category: row.category, title: row.title,
+    description: row.description, neighborhood: row.neighborhood, location: row.location,
+    author_name: row.author_name, supports: row.supports,
+    suggestionDate: row.suggestion_date || '', hasPhoto: !!row.photo_data,
+    created_at: row.created_at,
+  };
+}
+
 const actions = {
   async addReport(args) {
     const category = pick(args, 'category');
@@ -130,19 +140,21 @@ const actions = {
     if (!CATEGORIES.includes(category)) bad('Categoria inválida.');
     if (!title || !description) bad('Informe o título e a descrição do problema.');
     const photo = parsePhoto(pick(args, 'photo', 'photoData'));
+    const reportDate = String(pick(args, 'reportDate', 'report_date', 'date') || '').trim();
+    if (reportDate && !/^\d{4}-\d{2}-\d{2}$/.test(reportDate)) bad('Data do registro inválida.');
     const createdAt = nowMs();
     const ins = await pool.query(
       `INSERT INTO reports (protocol, category, title, description, neighborhood, street,
         reference_point, seen_date, urgency, status, author_name, contact,
-        photo_data, photo_mime, lat, lng, created_at)
-       VALUES ('', $1,$2,$3,$4,$5,$6,$7,$8,'Registrado',$9,$10,$11,$12,$13,$14,$15) RETURNING *`,
+        photo_data, photo_mime, lat, lng, created_at, report_date)
+       VALUES ('', $1,$2,$3,$4,$5,$6,$7,$8,'Registrado',$9,$10,$11,$12,$13,$14,$15,$16) RETURNING *`,
       [category, title, description,
         String(pick(args, 'neighborhood', 'bairro') || ''), String(pick(args, 'street', 'rua') || ''),
         String(pick(args, 'referencePoint', 'reference_point') || ''), String(pick(args, 'seenDate', 'seen_date') || ''),
         URGENCIES.includes(pick(args, 'urgency')) ? pick(args, 'urgency') : 'Média',
         String(pick(args, 'authorName', 'author_name') || ''), String(pick(args, 'contact') || ''),
         photo ? photo.data : null, photo ? photo.mime : null,
-        pick(args, 'lat') ?? null, pick(args, 'lng') ?? null, createdAt],
+        pick(args, 'lat') ?? null, pick(args, 'lng') ?? null, createdAt, reportDate],
     );
     const row = ins.rows[0];
     const protocol = protocolFor('BON', createdAt, row.id);
@@ -189,23 +201,27 @@ const actions = {
     const title = String(pick(args, 'title') || '').trim();
     const description = String(pick(args, 'description') || '').trim();
     if (!title || !description) bad('Informe o título e a descrição da sugestão.');
+    const suggestionDate = String(pick(args, 'suggestionDate', 'suggestion_date', 'date') || '').trim();
+    if (suggestionDate && !/^\d{4}-\d{2}-\d{2}$/.test(suggestionDate)) bad('Data do registro inválida.');
+    const photo = parsePhoto(pick(args, 'photo', 'photoData'));
     const createdAt = nowMs();
     const ins = await pool.query(
-      `INSERT INTO suggestions (protocol, category, title, description, neighborhood, location, author_name, supports, created_at)
-       VALUES ('', $1,$2,$3,$4,$5,$6,0,$7) RETURNING *`,
+      `INSERT INTO suggestions (protocol, category, title, description, neighborhood, location, author_name, supports, created_at, suggestion_date, photo_data, photo_mime)
+       VALUES ('', $1,$2,$3,$4,$5,$6,0,$7,$8,$9,$10) RETURNING *`,
       [String(pick(args, 'category') || 'outros'), title, description,
         String(pick(args, 'neighborhood', 'bairro') || ''), String(pick(args, 'location', 'local') || ''),
-        String(pick(args, 'authorName', 'author_name') || ''), createdAt],
+        String(pick(args, 'authorName', 'author_name') || ''), createdAt, suggestionDate,
+        photo ? photo.data : null, photo ? photo.mime : null],
     );
     const row = ins.rows[0];
     const protocol = protocolFor('QUERO', createdAt, row.id);
     await pool.query('UPDATE suggestions SET protocol = $1 WHERE id = $2', [protocol, row.id]);
-    return { suggestion: { ...row, protocol } };
+    return { suggestion: { ...publicSuggestion({ ...row, protocol }), protocol } };
   },
 
   async listSuggestions() {
     const r = await pool.query('SELECT * FROM suggestions ORDER BY created_at DESC, id DESC');
-    return { suggestions: r.rows };
+    return { suggestions: r.rows.map(publicSuggestion) };
   },
 
   async supportSuggestion(args) {
@@ -213,7 +229,7 @@ const actions = {
     if (!id) bad('Informe o id da sugestão.');
     const r = await pool.query('UPDATE suggestions SET supports = supports + 1 WHERE id = $1 RETURNING *', [id]);
     if (!r.rowCount) bad('Sugestão não encontrada.', 404);
-    return { suggestion: r.rows[0] };
+    return { suggestion: publicSuggestion(r.rows[0]) };
   },
 
   async updateReportStatus(args, admin) {
@@ -371,6 +387,13 @@ const server = http.createServer(async (req, res) => {
     if (req.method === 'GET' && url.pathname.startsWith('/api/photo/')) {
       const id = parseInt(url.pathname.split('/').pop(), 10);
       const r = await pool.query('SELECT photo_data, photo_mime FROM reports WHERE id = $1', [id]);
+      if (!r.rowCount || !r.rows[0].photo_data) { res.writeHead(404); return res.end('Sem foto'); }
+      res.writeHead(200, { 'Content-Type': r.rows[0].photo_mime || 'image/jpeg', 'Cache-Control': 'public, max-age=86400' });
+      return res.end(r.rows[0].photo_data);
+    }
+    if (req.method === 'GET' && url.pathname.startsWith('/api/suggestion-photo/')) {
+      const id = parseInt(url.pathname.split('/').pop(), 10);
+      const r = await pool.query('SELECT photo_data, photo_mime FROM suggestions WHERE id = $1', [id]);
       if (!r.rowCount || !r.rows[0].photo_data) { res.writeHead(404); return res.end('Sem foto'); }
       res.writeHead(200, { 'Content-Type': r.rows[0].photo_mime || 'image/jpeg', 'Cache-Control': 'public, max-age=86400' });
       return res.end(r.rows[0].photo_data);
