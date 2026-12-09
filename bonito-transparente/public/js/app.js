@@ -34,12 +34,9 @@ const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '
 const fmtDate = (v) => { const ms = typeof v === 'string' && /^\d+$/.test(v.trim()) ? Number(v) : v; const d = new Date(ms); return Number.isNaN(d.getTime()) ? '' : d.toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' }); };
 const fmtDateOnly = (v) => { const m = String(v || '').match(/^(\d{4})-(\d{2})-(\d{2})$/); return m ? `${m[3]}/${m[2]}/${m[1]}` : ''; };
 function deadlineInfo(r) {
-  if (r.status === 'Resolvido') return { text: 'Resolvido — prazo encerrado.', overdue: false };
+  if (r.status === 'Resolvido') return { text: 'Resolvido.', overdue: false };
   const days = Math.floor((Date.now() - r.createdAt) / 86400000);
-  const left = DEADLINE_DAYS - days;
-  return left >= 0
-    ? { text: `Aberto há ${days} dia(s) · faltam ${left} dia(s) do prazo de ${DEADLINE_DAYS} dias.`, overdue: false }
-    : { text: `Aberto há ${days} dia(s) · prazo de ${DEADLINE_DAYS} dias vencido há ${-left} dia(s).`, overdue: true };
+  return { text: `Aberto há ${days} dia(s).`, overdue: false };
 }
 
 /* ---------- mapa ---------- */
@@ -72,27 +69,30 @@ function reportCard(r) {
   const d = deadlineInfo(r);
   const history = (r.history || []).map((h) => `<div><strong>${esc(h.status)}</strong> · ${fmtDate(h.createdAt)}${h.adminName ? ` · Por: ${esc(h.adminName)} (administrador)` : ''}${h.note ? ` · ${esc(h.note)}` : ''}</div>`).join('');
   const link = `${location.origin}${location.pathname}?relato=${r.id}`;
+  const loc = [r.neighborhood, r.street, r.referencePoint].filter(Boolean).join(' · ');
+  const createdText = fmtDate(r.createdAt);
+  const reportDay = r.reportDate ? fmtDateOnly(r.reportDate) : '';
+  const dateText = (reportDay && !createdText.startsWith(reportDay))
+    ? `registrado em ${reportDay} · publicado em ${createdText}`
+    : createdText;
   return `<article class="card" id="relato-${r.id}" style="border-left-color:${c.color}">
     <span class="cat" style="background:${c.color}">${esc(c.label)}</span>
     <span class="status" data-status-label="${esc(r.status)}">${esc(r.status)}</span>
     <h3>${esc(r.title)}</h3>
     <p>${esc(r.description)}</p>
-    <p class="muted">${esc(r.protocol)} · ${esc(r.neighborhood || '')}${r.street ? ' · ' + esc(r.street) : ''}${r.referencePoint ? ' · ' + esc(r.referencePoint) : ''}${r.authorName ? ' · por ' + esc(r.authorName) : ''}${r.reportDate ? ' · registrado em ' + esc(fmtDateOnly(r.reportDate)) : ''} · ${fmtDate(r.createdAt)}</p>
+    <div class="info">
+      <div><strong>Protocolo:</strong> ${esc(r.protocol)}</div>
+      ${loc ? `<div><strong>Local:</strong> ${esc(loc)}</div>` : ''}
+      ${r.authorName ? `<div><strong>Por:</strong> ${esc(r.authorName)}</div>` : ''}
+      <div><strong>Registrado em:</strong> ${esc(dateText)}</div>
+    </div>
     <p class="deadline ${d.overdue ? 'overdue' : ''}">⏱ ${esc(d.text)}</p>
     ${r.hasPhoto ? `<img class="photo" src="/api/photo/${r.id}" alt="Foto do registro ${esc(r.protocol)}" loading="lazy">` : ''}
     <div class="timeline"><strong>Andamento do problema</strong>${history || '<div>Registrado</div>'}</div>
     <div class="actions">
       <button data-copy="${r.id}" type="button">Copiar link</button>
       <button data-share="${r.id}" type="button">Compartilhar</button>
-      <button data-forward="${r.id}" type="button">Encaminhar para Ouvidoria</button>
-    </div>
-    <div class="forward" id="forward-${r.id}" hidden>
-      <label>Encaminhar para <input id="dest-${r.id}" value="Ouvidoria" placeholder="Destino do encaminhamento"></label>
-      <div class="actions">
-        <a id="wa-${r.id}" target="_blank" rel="noopener">WhatsApp</a>
-        <a id="mail-${r.id}" target="_blank" rel="noopener">E-mail</a>
-      </div>
-      <p class="muted small">O encaminhamento é manual: a mensagem abre pronta para você enviar. Não há envio automático nem garantia de resposta.</p>
+      <button data-whatsapp="${r.id}" type="button">WhatsApp</button>
     </div>
     ${admin ? `<div class="admin-only">
       <label>Mudar status
@@ -197,17 +197,11 @@ document.addEventListener('click', async (e) => {
     else { await navigator.clipboard.writeText(url); share.textContent = 'Link copiado!'; }
     return;
   }
-  const fwd = e.target.closest('[data-forward]');
-  if (fwd) {
-    const id = fwd.dataset.forward; const r = reports.find((x) => String(x.id) === id);
-    document.getElementById(`forward-${id}`).hidden = false;
-    const update = () => {
-      const dest = document.getElementById(`dest-${id}`).value || 'Ouvidoria';
-      const msg = `Olá! Encaminho o registro ${r.protocol} — ${r.title} (${r.neighborhood || ''} ${r.street || ''}, Bonito/MS), status: ${r.status}. Link: ${location.origin}${location.pathname}?relato=${r.id} — Encaminhado para conhecimento e resolução, via Bonito Transparente.`;
-      document.getElementById(`wa-${id}`).href = `https://wa.me/?text=${encodeURIComponent(msg)}`;
-      document.getElementById(`mail-${id}`).href = `mailto:?subject=${encodeURIComponent(`Registro ${r.protocol} — ${r.title}`)}&body=${encodeURIComponent(msg)}`;
-    };
-    document.getElementById(`dest-${id}`).addEventListener('input', update); update();
+  const wa = e.target.closest('[data-whatsapp]');
+  if (wa) {
+    const id = wa.dataset.whatsapp; const r = reports.find((x) => String(x.id) === id);
+    const msg = `Olá! Encaminho o registro ${r.protocol} — ${r.title} (${r.neighborhood || ''} ${r.street || ''}, Bonito/MS), status: ${r.status}. Link: ${location.origin}${location.pathname}?relato=${r.id} — Encaminhado para conhecimento e resolução, via Bonito Transparente.`;
+    window.open(`https://wa.me/?text=${encodeURIComponent(msg)}`, '_blank', 'noopener');
     return;
   }
   const sup = e.target.closest('[data-support]');

@@ -140,6 +140,12 @@ const actions = {
     if (!CATEGORIES.includes(category)) bad('Categoria inválida.');
     if (!title || !description) bad('Informe o título e a descrição do problema.');
     const photo = parsePhoto(pick(args, 'photo', 'photoData'));
+    // lat/lng chegam como "" (string vazia) do formulário quando a pessoa
+    // não usou "Usar minha localização" — "" quebra o INSERT no Postgres
+    // (coluna DOUBLE PRECISION). Converte vazio/inválido para null.
+    const numOrNull = (v) => (v === '' || v === undefined || v === null || Number.isNaN(Number(v)) ? null : Number(v));
+    const lat = numOrNull(pick(args, 'lat'));
+    const lng = numOrNull(pick(args, 'lng'));
     const reportDate = String(pick(args, 'reportDate', 'report_date', 'date') || '').trim();
     if (reportDate && !/^\d{4}-\d{2}-\d{2}$/.test(reportDate)) bad('Data do registro inválida.');
     const createdAt = nowMs();
@@ -154,7 +160,7 @@ const actions = {
         URGENCIES.includes(pick(args, 'urgency')) ? pick(args, 'urgency') : 'Média',
         String(pick(args, 'authorName', 'author_name') || ''), String(pick(args, 'contact') || ''),
         photo ? photo.data : null, photo ? photo.mime : null,
-        pick(args, 'lat') ?? null, pick(args, 'lng') ?? null, createdAt, reportDate],
+        lat, lng, createdAt, reportDate],
     );
     const row = ins.rows[0];
     const protocol = protocolFor('BON', createdAt, row.id);

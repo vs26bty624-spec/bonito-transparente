@@ -38,6 +38,14 @@ async function call(action, args = {}, token) {
   check('addReport guarda a data do registro', report.reportDate === '2026-12-09', report.reportDate);
   check('addReport cria status Registrado', report.status === 'Registrado');
   check('addReport marca hasPhoto', report.hasPhoto === true);
+  // Regressão 2026-12-09: sem "Usar minha localização", o formulário envia
+  // lat/lng como "" e o INSERT quebrava no Postgres (DOUBLE PRECISION).
+  const { report: reportNoLoc } = await call('addReport', {
+    category: 'limpeza', title: 'Teste sem localização', description: 'Sem lat/lng',
+    neighborhood: 'Centro', street: 'Rua de Teste, 2', urgency: 'Baixa',
+    authorName: 'Teste', lat: '', lng: '',
+  });
+  check('addReport sem localização aceita lat/lng vazios', /^BON-\d{8}-\d{3}$/.test(reportNoLoc.protocol), reportNoLoc.protocol);
   const photoRes = await fetch(`${BASE}/api/photo/${report.id}`);
   check('GET /api/photo/:id serve a foto', photoRes.ok && (photoRes.headers.get('content-type') || '').startsWith('image/'));
 

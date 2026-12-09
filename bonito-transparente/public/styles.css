@@ -55,6 +55,10 @@ form input,form select,form textarea{width:100%;padding:10px;border:1px solid #c
 #suggestion-list{margin:0 20px 20px}
 .btn-quero,.btn-quero-nav{background:var(--green)}
 .btn-quero:hover,.btn-quero-nav:hover{background:#237a46}
+.topnav a.btn-quero-nav{color:#fff}
+.info{margin:6px 0;font-size:.95em;color:#444}
+.info div{margin:3px 0}
+.info strong{color:#333}
 .chips{display:flex;gap:8px;flex-wrap:wrap;margin:8px 0}
 .chips button{border:1px solid var(--green);background:#fff;color:var(--green);border-radius:999px;padding:6px 12px;cursor:pointer}
 .success{background:#e8f7ee;border:1px solid #bfe8cc;border-radius:10px;padding:12px;margin-top:12px}
