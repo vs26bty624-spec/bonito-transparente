@@ -6,7 +6,7 @@ a{color:var(--blue-dark)}
 .muted{color:#666}.small{font-size:.85em}
 .topbar{background:#fff;border-bottom:1px solid var(--line);position:sticky;top:0;z-index:10}
 .topbar-inner{display:flex;align-items:center;gap:16px;padding:10px 16px;flex-wrap:wrap}
-.logo{height:130px;width:auto;max-width:340px;object-fit:contain}
+.logo{height:160px;width:auto;max-width:400px;object-fit:contain}
 .brand{display:flex;flex-direction:column}
 .platform{font-weight:700;color:var(--grey)}
 .tagline{color:#666;font-size:.9em}
@@ -58,6 +58,8 @@ form input,form select,form textarea{width:100%;padding:10px;border:1px solid #c
 .btn-quero,.btn-quero-nav{background:var(--green)}
 .btn-quero:hover,.btn-quero-nav:hover{background:#237a46}
 .topnav a.btn-quero-nav{color:#fff}
+.topnav a.nav-reg{background:var(--blue);color:#fff;border-radius:999px;padding:10px 18px}
+.topnav a.nav-list{background:#e53935;color:#fff;border-radius:999px;padding:10px 18px}
 .info{margin:6px 0;font-size:.95em;color:#444}
 .info div{margin:3px 0}
 .info strong{color:#333}
@@ -67,9 +69,9 @@ form input,form select,form textarea{width:100%;padding:10px;border:1px solid #c
 .admin-card{background:#f7f7f7;border:1px solid var(--line);border-radius:14px;padding:20px;margin:28px 0}
 #admin-list{list-style:none;padding:0}#admin-list li{display:flex;gap:10px;align-items:center;padding:8px 0;border-bottom:1px solid var(--line);flex-wrap:wrap}
 footer{text-align:center;padding:28px 16px;border-top:1px solid var(--line);color:#555}
-.logo-footer{height:90px;width:auto;max-width:260px;object-fit:contain}
+.logo-footer{height:110px;width:auto;max-width:300px;object-fit:contain}
 @media (max-width:640px){
-  .logo{height:100px}.logo-footer{height:65px}
+  .logo{height:120px}.logo-footer{height:80px}
   .topbar-inner{justify-content:center;text-align:center}
   .topnav{margin:0 auto;justify-content:center}
   #map{height:300px}

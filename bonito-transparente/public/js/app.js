@@ -120,13 +120,19 @@ function renderReports() {
   renderMarkers();
 }
 function renderSuggestions() {
-  document.getElementById('suggestion-list').innerHTML = suggestions.map((s) => `<article class="card" style="border-left-color:#2e9e5b">
+  document.getElementById('suggestion-list').innerHTML = suggestions.map((s) => {
+    const createdText = fmtDate(s.created_at);
+    const sugDay = s.suggestionDate ? fmtDateOnly(s.suggestionDate) : '';
+    const dateText = (sugDay && !createdText.startsWith(sugDay))
+      ? `registrado em ${sugDay} · publicado em ${createdText}`
+      : createdText;
+    return `<article class="card" id="sugestao-${s.id}" style="border-left-color:#2e9e5b">
     <span class="cat" style="background:#2e9e5b">${esc(s.category)}</span>
     <h3>${esc(s.title)}</h3><p>${esc(s.description)}</p>
     ${s.hasPhoto ? `<img class="photo" src="/api/suggestion-photo/${s.id}" alt="Foto do local — ${esc(s.protocol)}" loading="lazy">` : ''}
-    <p class="muted">${esc(s.protocol)}${s.location ? ' · ' + esc(s.location) : ''}${s.neighborhood ? ' · ' + esc(s.neighborhood) : ''}${s.author_name ? ' · por ' + esc(s.author_name) : ''}${s.suggestionDate ? ' · registrado em ' + esc(fmtDateOnly(s.suggestionDate)) : ''} · ${fmtDate(s.created_at)}</p>
-    <div class="actions"><button data-support="${s.id}" type="button">👍 Apoiar (${s.supports})</button>${admin ? `<button data-delete-suggestion="${s.id}" type="button" class="btn-danger">Excluir</button>` : ''}</div>
-  </article>`).join('');
+    <p class="muted">${esc(s.protocol)}${s.location ? ' · ' + esc(s.location) : ''}${s.neighborhood ? ' · ' + esc(s.neighborhood) : ''}${s.author_name ? ' · por ' + esc(s.author_name) : ''} · ${esc(dateText)}</p>
+    <div class="actions"><button data-support="${s.id}" type="button">👍 Apoiar (${s.supports})</button><button data-copy-suggestion="${s.id}" type="button">Copiar link</button>${admin ? `<button data-delete-suggestion="${s.id}" type="button" class="btn-danger">Excluir</button>` : ''}</div>
+  </article>`; }).join('');
   document.getElementById('stat-sug').textContent = suggestions.length;
 }
 async function loadAll() {
@@ -136,6 +142,8 @@ async function loadAll() {
   const params = new URLSearchParams(location.search);
   const relato = params.get('relato') || (location.hash.match(/relato-(\d+)/) || [])[1];
   if (relato) setTimeout(() => document.getElementById(`relato-${relato}`)?.scrollIntoView({ behavior: 'smooth', block: 'center' }), 300);
+  const sugestao = params.get('sugestao') || (location.hash.match(/sugestao-(\d+)/) || [])[1];
+  if (sugestao) setTimeout(() => document.getElementById(`sugestao-${sugestao}`)?.scrollIntoView({ behavior: 'smooth', block: 'center' }), 300);
 }
 
 /* ---------- formulários ---------- */
@@ -205,6 +213,8 @@ document.addEventListener('click', async (e) => {
     window.open(`https://wa.me/?text=${encodeURIComponent(msg)}`, '_blank', 'noopener');
     return;
   }
+  const copySug = e.target.closest('[data-copy-suggestion]');
+  if (copySug) { await navigator.clipboard.writeText(`${location.origin}${location.pathname}?sugestao=${copySug.dataset.copySuggestion}`); copySug.textContent = 'Link copiado!'; return; }
   const delR = e.target.closest('[data-delete-report]');
   if (delR) { if (confirm('Excluir este registro? Não dá para desfazer.')) { try { await call('deleteReport', { id: Number(delR.dataset.deleteReport) }); await loadAll(); } catch (err) { alert(err.message); } } return; }
   const delS = e.target.closest('[data-delete-suggestion]');
